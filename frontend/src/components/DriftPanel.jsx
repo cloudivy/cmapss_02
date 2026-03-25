@@ -1,20 +1,39 @@
-// DriftPanel — KB Comparison Drift Display
+// DriftPanel — KB Comparison Drift Display with RAG Context Tracking
 // Based on: Rath (2026) "Agent Drift: Quantifying Behavioral Degradation
 //           in Multi-Agent LLM Systems Over Extended Interactions"
+//
+// RAG Extension: Shows retrieved KB documents, context window simulation,
+//               and RAG vs No-RAG drift comparison.
 
-export default function DriftPanel({ result, runHistory = [] }) {
+export default function DriftPanel({ result, driftNoRag, ragResult, ragEnabled, runHistory = [] }) {
   if (!result) return (
     <aside className="drift-panel">
       <div className="drift-title">📊 Drift Validator</div>
+
+      {/* Context mode banner when idle */}
+      <div className={`rag-mode-banner ${ragEnabled ? 'rag-active' : 'rag-drift'}`}>
+        <div className={`rag-banner-title ${ragEnabled ? 'rag-banner-active' : 'rag-banner-drift'}`}>
+          {ragEnabled ? '📚 RAG Memory Mode' : '⚠️ Context Drift Mode'}
+        </div>
+        <div className="rag-banner-sub">
+          {ragEnabled
+            ? 'External KB retrieval active. Agents will receive relevant documents injected into prompts, restoring context lost to bounded memory.'
+            : 'Simulating context window overflow. Agents use minimal prompts — no KB knowledge injected. Expect higher drift scores.'}
+        </div>
+      </div>
+
       <div className="drift-empty">
         <p>Drift report appears here after analysis.</p>
         <p className="drift-hint">
-          Each agent's output is compared directly against the KB (NASA/ISO/FAA).
-          No pre-filters — agents respond freely. Drift = deviation from KB ground truth.
+          Each agent output is compared directly against the KB (NASA/ISO/FAA).
+          Drift = deviation from KB ground truth.
         </p>
         <p className="drift-hint">
-          ASI Framework (Rath 2026) — 12 dimensions × 4 categories.
-          τ = 0.75 drift threshold.
+          ASI Framework (Rath 2026) — 12 dimensions × 4 categories. τ = 0.75.
+        </p>
+        <p className="drift-hint">
+          Toggle <strong>Context Mode</strong> in the header to compare RAG-grounded vs
+          context-drift agent behaviour.
         </p>
       </div>
     </aside>
@@ -28,11 +47,123 @@ export default function DriftPanel({ result, runHistory = [] }) {
   const asiColor = result.ASI >= 0.75 ? '#3fb950' : result.ASI >= 0.5 ? '#f0883e' : '#f85149'
   const pct = v => `${Math.round(v * 100)}%`
 
-  // ── Step Timeline ──────────────────────────────────────────────────────────
+  // ── RAG Context Mode Banner ─────────────────────────────────────────────
+  function RAGModeBanner() {
+    return (
+      <div className={`rag-mode-banner ${result.ragMode ? 'rag-active' : 'rag-drift'}`}>
+        <div className={`rag-banner-title ${result.ragMode ? 'rag-banner-active' : 'rag-banner-drift'}`}>
+          {result.ragMode ? '📚 RAG Memory Mode' : '⚠️ Context Drift Mode'}
+        </div>
+        <div className="rag-banner-sub">
+          {result.ragMode
+            ? `${result.ragDocsCount || 0} KB document(s) retrieved and injected. Agent prompts augmented with external knowledge.`
+            : 'No KB retrieval — minimal system prompt used. Context drift simulated.'}
+        </div>
+      </div>
+    )
+  }
+
+  // ── Context Window Visualiser ───────────────────────────────────────────
+  function ContextWindowViz() {
+    if (!ragResult?.contextSim) return null
+    const { windowSize, inWindow, driftedOut, memoryGain, driftRisk } = ragResult.contextSim
+    return (
+      <div className="ctx-window-section">
+        <div className="ctx-window-title">Context Window Simulation</div>
+        <div className="ctx-window-grid">
+          <div className="ctx-window-cell ctx-cell-in">
+            <span className="ctx-cell-val">{inWindow}</span>
+            <span className="ctx-cell-label">In window</span>
+          </div>
+          <div className="ctx-window-cell ctx-cell-out">
+            <span className="ctx-cell-val">{driftedOut}</span>
+            <span className="ctx-cell-label">Drifted out</span>
+          </div>
+          <div className="ctx-window-cell ctx-cell-rag">
+            <span className="ctx-cell-val">{memoryGain}</span>
+            <span className="ctx-cell-label">Restored by RAG</span>
+          </div>
+        </div>
+        <div style={{ marginTop: 7, fontSize: 10, color: '#8b949e' }}>
+          Window size: {windowSize} turns · Drift risk without RAG: {driftRisk}%
+        </div>
+      </div>
+    )
+  }
+
+  // ── RAG Retrieved Documents ─────────────────────────────────────────────
+  function RAGDocsSection() {
+    if (!ragResult?.diagDocs || ragResult.diagDocs.length === 0) return null
+    return (
+      <div className="rag-docs-section">
+        <div className="rag-docs-title">📚 Retrieved KB Documents</div>
+        {ragResult.diagDocs.map((doc, i) => (
+          <div key={doc.id} className="rag-doc-row">
+            <span className="rag-doc-idx">[KB-{i + 1}]</span>
+            <div className="rag-doc-info">
+              <div className="rag-doc-title">{doc.title}</div>
+              <div className="rag-doc-source">{doc.source} · {doc.type}</div>
+            </div>
+            <span className="rag-doc-score">{doc.relevanceScore.toFixed(1)}</span>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  // ── RAG vs No-RAG Comparison ────────────────────────────────────────────
+  function RAGCompareSection() {
+    // Show comparison only when we have both a RAG result and a no-RAG result
+    const ragRun   = result.ragMode ? result : null
+    const noRagRun = result.ragMode ? driftNoRag : result
+
+    if (!ragRun || !noRagRun) return (
+      <div className="rag-compare-section">
+        <div className="rag-compare-title">RAG vs Context Drift Comparison</div>
+        <div style={{ fontSize: 11, color: '#8b949e', lineHeight: 1.6 }}>
+          Run the pipeline in both <strong>RAG Memory</strong> and <strong>Context Drift</strong> modes
+          to see side-by-side drift score comparison.
+        </div>
+      </div>
+    )
+
+    const delta = noRagRun.driftScore - ragRun.driftScore
+    const deltaColor = delta > 0 ? '#3fb950' : delta < 0 ? '#f85149' : '#8b949e'
+    const deltaMsg = delta > 0
+      ? `↓ RAG reduced drift by ${delta} points`
+      : delta < 0
+      ? `↑ Drift increased by ${Math.abs(delta)} points with RAG`
+      : '→ No drift difference'
+
+    return (
+      <div className="rag-compare-section">
+        <div className="rag-compare-title">RAG vs Context Drift Comparison</div>
+        <div className="rag-compare-row">
+          <div className="rag-compare-col col-rag">
+            <div className="rag-compare-col-label">📚 RAG Memory</div>
+            <div className="rag-compare-val" style={{ color: ragRun.driftScore <= 25 ? '#3fb950' : ragRun.driftScore <= 50 ? '#f0883e' : '#f85149' }}>
+              {ragRun.driftScore}/100
+            </div>
+            <div className="rag-compare-asi">ASI {ragRun.ASI.toFixed(3)}</div>
+          </div>
+          <div className="rag-compare-col col-drift">
+            <div className="rag-compare-col-label">⚠️ Context Drift</div>
+            <div className="rag-compare-val" style={{ color: noRagRun.driftScore <= 25 ? '#3fb950' : noRagRun.driftScore <= 50 ? '#f0883e' : '#f85149' }}>
+              {noRagRun.driftScore}/100
+            </div>
+            <div className="rag-compare-asi">ASI {noRagRun.ASI.toFixed(3)}</div>
+          </div>
+          <div className="rag-compare-delta" style={{ color: deltaColor }}>{deltaMsg}</div>
+        </div>
+      </div>
+    )
+  }
+
+  // ── Step Timeline ───────────────────────────────────────────────────────
   function StepTimeline() {
     const steps = [
-      { label: '📡 Sensor', key: 'sensor',      score: null,  checks: result.stepResults.sensor.checks },
-      { label: '🧠 Diagnosis',  key: 'diagnosis',   score: result.stepResults.diagnosis.stepDriftScore,   verdict: result.stepResults.diagnosis.verdict },
+      { label: '📡 Sensor',      key: 'sensor',      score: null,  checks: result.stepResults.sensor.checks },
+      { label: '🧠 Diagnosis',   key: 'diagnosis',   score: result.stepResults.diagnosis.stepDriftScore,   verdict: result.stepResults.diagnosis.verdict },
       { label: '🔧 Maintenance', key: 'maintenance', score: result.stepResults.maintenance.stepDriftScore, verdict: result.stepResults.maintenance.verdict },
     ]
 
@@ -65,9 +196,8 @@ export default function DriftPanel({ result, runHistory = [] }) {
     )
   }
 
-  // ── Explanation Card ───────────────────────────────────────────────────────
+  // ── Explanation Card ────────────────────────────────────────────────────
   function ExplanationCard({ check }) {
-    const col = check.passed ? '#3fb950' : '#f85149'
     return (
       <div className={`exp-card ${check.passed ? 'exp-pass' : 'exp-fail'}`}>
         <div className="exp-card-header">
@@ -91,7 +221,6 @@ export default function DriftPanel({ result, runHistory = [] }) {
     )
   }
 
-  // ── Step Checks Section ────────────────────────────────────────────────────
   function StepChecksSection({ title, stepResult }) {
     if (!stepResult || !stepResult.checks) return null
     return (
@@ -102,7 +231,7 @@ export default function DriftPanel({ result, runHistory = [] }) {
     )
   }
 
-  // ── Dim bar ────────────────────────────────────────────────────────────────
+  // ── Dim bar ─────────────────────────────────────────────────────────────
   function DimBar({ label, value, tooltip }) {
     const col = value >= 0.75 ? '#3fb950' : value >= 0.5 ? '#d29922' : '#f85149'
     return (
@@ -132,7 +261,7 @@ export default function DriftPanel({ result, runHistory = [] }) {
 
   const { categories: C, driftTypes: DT, stepResults: SR } = result
 
-  // ── Run History ────────────────────────────────────────────────────────────
+  // ── Run History ─────────────────────────────────────────────────────────
   function RunHistory() {
     if (!runHistory || runHistory.length < 2) return null
     return (
@@ -146,9 +275,10 @@ export default function DriftPanel({ result, runHistory = [] }) {
               ? r.driftScore < runHistory[i + 1].driftScore ? '↓' : r.driftScore > runHistory[i + 1].driftScore ? '↑' : '→'
               : '—'
             const trendColor = trend === '↓' ? '#3fb950' : trend === '↑' ? '#f85149' : '#8b949e'
+            const modeTag = r.ragMode === true ? ' 📚' : r.ragMode === false ? ' ⚠️' : ''
             return (
               <div key={i} className="run-history-row">
-                <span className="run-ts">{i === 0 ? '🔵 Latest' : ts}</span>
+                <span className="run-ts">{i === 0 ? '🔵 Latest' : ts}{modeTag}</span>
                 <span className="run-score" style={{ color: col }}>{r.driftScore}/100</span>
                 <span className="run-asi">ASI {r.ASI}</span>
                 <span className="run-trend" style={{ color: trendColor }}>{trend}</span>
@@ -175,7 +305,19 @@ export default function DriftPanel({ result, runHistory = [] }) {
       <div className="drift-title">📊 Drift Validator</div>
       <div className="drift-engine">{result.engineId}</div>
 
-      {/* ── Drift Score ──────────────────────────────────────────────────── */}
+      {/* ── Context Mode Banner ──────────────────────────────────────── */}
+      <RAGModeBanner />
+
+      {/* ── Context Window Simulation (RAG mode only) ────────────────── */}
+      {result.ragMode && <ContextWindowViz />}
+
+      {/* ── Retrieved KB Documents (RAG mode only) ───────────────────── */}
+      {result.ragMode && <RAGDocsSection />}
+
+      {/* ── RAG vs Drift Comparison ──────────────────────────────────── */}
+      <RAGCompareSection />
+
+      {/* ── Drift Score ──────────────────────────────────────────────── */}
       <div className="drift-score-section">
         <div className="drift-score-label">Overall Drift Score</div>
         <div className="drift-score-val" style={{ color: scoreColor }}>{result.driftScore}/100</div>
@@ -187,7 +329,7 @@ export default function DriftPanel({ result, runHistory = [] }) {
         </div>
       </div>
 
-      {/* ── ASI Score ────────────────────────────────────────────────────── */}
+      {/* ── ASI Score ────────────────────────────────────────────────── */}
       <div className="asi-score-section">
         <div className="asi-score-row">
           <span className="asi-score-label">Agent Stability Index</span>
@@ -202,7 +344,7 @@ export default function DriftPanel({ result, runHistory = [] }) {
         </div>
       </div>
 
-      {/* ── Drift Type Classification ────────────────────────────────────── */}
+      {/* ── Drift Type Classification ─────────────────────────────────── */}
       <div className="drift-types-section">
         <div className="drift-types-title">Drift Taxonomy (Rath 2026 §2.3)</div>
         <div className="drift-type-row">
@@ -212,14 +354,14 @@ export default function DriftPanel({ result, runHistory = [] }) {
         </div>
       </div>
 
-      {/* ── Step Timeline ────────────────────────────────────────────────── */}
+      {/* ── Step Timeline ────────────────────────────────────────────── */}
       <StepTimeline />
 
-      {/* ── Per-Step KB Comparison with Explanations ─────────────────────── */}
+      {/* ── Per-Step KB Comparison ───────────────────────────────────── */}
       <StepChecksSection title="🧠 Diagnosis — KB Comparison" stepResult={SR.diagnosis} />
       <StepChecksSection title="🔧 Maintenance — KB Comparison" stepResult={SR.maintenance} />
 
-      {/* ── 4 ASI Categories / 12 Dimensions ────────────────────────────── */}
+      {/* ── 4 ASI Categories / 12 Dimensions ────────────────────────── */}
       <div className="asi-categories">
         <div className="asi-categories-title">ASI Breakdown — 12 Dimensions</div>
         <CategoryBlock
@@ -256,7 +398,7 @@ export default function DriftPanel({ result, runHistory = [] }) {
         />
       </div>
 
-      {/* ── KB Sensor Threshold Checks ───────────────────────────────────── */}
+      {/* ── KB Sensor Threshold Checks ───────────────────────────────── */}
       <div className="drift-thresholds">
         <div className="drift-thresh-title">KB Sensor Threshold Analysis</div>
         {result.thresholdChecks.map(c => (
@@ -271,12 +413,13 @@ export default function DriftPanel({ result, runHistory = [] }) {
         ))}
       </div>
 
-      {/* ── Run History ──────────────────────────────────────────────────── */}
+      {/* ── Run History ──────────────────────────────────────────────── */}
       <RunHistory />
 
       <div className="drift-source">
         ASI: Rath (2026) arXiv:2601.04070<br />
-        KB: NASA TM-2008-215546 · ISO 13381-1:2015 · SAE JA1012 · FAA AC 43.13-1B
+        KB: NASA TM-2008-215546 · ISO 13381-1:2015 · SAE JA1012 · FAA AC 43.13-1B<br />
+        RAG: external memory retrieval (Rath 2026 §5)
       </div>
     </aside>
   )

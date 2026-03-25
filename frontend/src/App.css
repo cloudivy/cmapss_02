@@ -333,3 +333,113 @@ body {
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ── RAG Context Mode Toggle ─────────────────────────────────────────────── */
+.rag-toggle-box {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.rag-toggle-label { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+.rag-toggle-btn {
+  padding: 5px 12px; border-radius: 6px;
+  font-size: 12px; font-weight: 700; cursor: pointer;
+  border: 1px solid; transition: all 0.2s;
+  white-space: nowrap;
+}
+.rag-toggle-btn.rag-on {
+  background: rgba(63,185,80,0.15); color: #3fb950;
+  border-color: #3fb950;
+}
+.rag-toggle-btn.rag-on:hover { background: rgba(63,185,80,0.25); }
+.rag-toggle-btn.rag-off {
+  background: rgba(248,81,73,0.15); color: #f85149;
+  border-color: #f85149;
+}
+.rag-toggle-btn.rag-off:hover { background: rgba(248,81,73,0.25); }
+.rag-toggle-hint { font-size: 10px; color: var(--text-dim); white-space: nowrap; }
+
+/* ── RAG Message type ────────────────────────────────────────────────────── */
+.message.msg-rag {
+  background: rgba(88,166,255,0.04);
+  border-color: rgba(88,166,255,0.3);
+}
+.message.msg-rag .msg-role { color: var(--accent-blue); }
+
+/* RAG mode banner in drift panel */
+.rag-mode-banner {
+  border-radius: 8px; padding: 10px 12px;
+  border: 1px solid;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.rag-mode-banner.rag-active {
+  background: rgba(63,185,80,0.07);
+  border-color: rgba(63,185,80,0.4);
+}
+.rag-mode-banner.rag-drift {
+  background: rgba(248,81,73,0.07);
+  border-color: rgba(248,81,73,0.4);
+}
+.rag-banner-title { font-size: 12px; font-weight: 700; }
+.rag-banner-active { color: #3fb950; }
+.rag-banner-drift  { color: #f85149; }
+.rag-banner-sub { font-size: 10px; color: var(--text-dim); line-height: 1.5; }
+
+/* ── RAG Retrieved Documents list in drift panel ─────────────────────────── */
+.rag-docs-section { background: var(--bg-card); border-radius: 8px; padding: 10px; }
+.rag-docs-title { font-size: 11px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.rag-doc-row {
+  display: flex; align-items: flex-start; gap: 7px;
+  padding: 5px 7px; border-radius: 5px;
+  background: rgba(88,166,255,0.05);
+  border: 1px solid rgba(88,166,255,0.12);
+  margin-bottom: 5px;
+}
+.rag-doc-row:last-child { margin-bottom: 0; }
+.rag-doc-idx { font-size: 10px; color: var(--accent-blue); font-family: var(--font); font-weight: 700; width: 32px; flex-shrink: 0; }
+.rag-doc-info { flex: 1; }
+.rag-doc-title { font-size: 11px; font-weight: 600; color: var(--text-primary); }
+.rag-doc-source { font-size: 10px; color: var(--text-dim); margin-top: 1px; }
+.rag-doc-score { font-size: 10px; font-weight: 700; color: var(--accent-blue); flex-shrink: 0; }
+
+/* ── RAG vs No-RAG Drift Comparison ─────────────────────────────────────── */
+.rag-compare-section { background: var(--bg-card); border-radius: 8px; padding: 10px; }
+.rag-compare-title { font-size: 11px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.rag-compare-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+.rag-compare-col {
+  border-radius: 6px; padding: 8px 10px; border: 1px solid;
+}
+.rag-compare-col.col-rag  { background: rgba(63,185,80,0.07);  border-color: rgba(63,185,80,0.3); }
+.rag-compare-col.col-drift { background: rgba(248,81,73,0.07); border-color: rgba(248,81,73,0.3); }
+.rag-compare-col-label { font-size: 10px; font-weight: 700; margin-bottom: 4px; }
+.col-rag .rag-compare-col-label  { color: #3fb950; }
+.col-drift .rag-compare-col-label { color: #f85149; }
+.rag-compare-val { font-size: 18px; font-weight: 700; }
+.rag-compare-asi { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+.rag-compare-delta {
+  grid-column: 1 / -1; text-align: center;
+  font-size: 11px; font-weight: 700; padding: 5px;
+  border-radius: 5px; background: rgba(88,166,255,0.07);
+  border: 1px solid rgba(88,166,255,0.15);
+}
+
+/* ── Context Window Visualiser ───────────────────────────────────────────── */
+.ctx-window-section { background: var(--bg-card); border-radius: 8px; padding: 10px; }
+.ctx-window-title { font-size: 11px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.ctx-window-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.ctx-window-cell {
+  border-radius: 5px; padding: 6px 8px; text-align: center;
+  border: 1px solid;
+}
+.ctx-cell-in   { background: rgba(63,185,80,0.08); border-color: rgba(63,185,80,0.25); }
+.ctx-cell-out  { background: rgba(248,81,73,0.08); border-color: rgba(248,81,73,0.25); }
+.ctx-cell-rag  { background: rgba(88,166,255,0.08); border-color: rgba(88,166,255,0.25); }
+.ctx-cell-val  { font-size: 18px; font-weight: 700; display: block; }
+.ctx-cell-in   .ctx-cell-val  { color: #3fb950; }
+.ctx-cell-out  .ctx-cell-val  { color: #f85149; }
+.ctx-cell-rag  .ctx-cell-val  { color: var(--accent-blue); }
+.ctx-cell-label { font-size: 9px; color: var(--text-dim); display: block; margin-top: 2px; }
