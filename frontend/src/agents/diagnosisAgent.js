@@ -1,7 +1,8 @@
 import OpenAI from 'openai'
 import { DIAGNOSIS_SYSTEM_PROMPT } from '../data/engines.js'
 
-export async function streamDiagnosis(apiKey, engine, sensorReport, onChunk) {
+// ragContext: string | null — if provided, appended to user message to counter context drift
+export async function streamDiagnosis(apiKey, engine, sensorReport, onChunk, ragContext = null) {
   const client = new OpenAI({ apiKey, dangerouslyAllowBrowser: true })
 
   const userMsg = `Engine: ${engine.name} (${engine.id})
@@ -11,7 +12,7 @@ Fault Mode (ground truth): ${engine.faultMode}
 Anomaly Score: ${engine.anomalyScore}/100 [${engine.anomalyLevel}]
 
 ${sensorReport}
-
+${ragContext ? `\n${ragContext}\n` : ''}
 Provide your diagnosis.`
 
   const stream = await client.chat.completions.create({
